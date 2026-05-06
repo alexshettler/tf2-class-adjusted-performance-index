@@ -124,15 +124,15 @@ CLASS_BASELINES: dict[str, dict[str, dict[str, float]]] = {
 # magnitudes determine how much each stat moves the needle.
 CLASS_WEIGHTS: dict[str, dict[str, float]] = {
     #              dmg    kills  deaths  heal   asst   bstab  hshot  caps   defs   destr  invuns  teles
-    "Scout":    {"damage": 0.25, "kills": 0.35, "deaths": -0.20, "healing": 0.05, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.15, "defenses": 0.01, "destruction": 0.05, "invuns": 0.00, "teleports": 0.00},
+    "Scout":    {"damage": 0.25, "kills": 0.35, "deaths": -0.20, "healing": 0.05, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.15, "defenses": 0.10, "destruction": 0.05, "invuns": 0.00, "teleports": 0.00},
     "Soldier":  {"damage": 0.35, "kills": 0.30, "deaths": -0.15, "healing": 0.05, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.10, "defenses": 0.10, "destruction": 0.10, "invuns": 0.00, "teleports": 0.00},
-    "Pyro":     {"damage": 0.20, "kills": 0.20, "deaths": -0.20, "healing": 0.05, "assists": 0.15, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.05, "destruction": 0.03, "invuns": 0.00, "teleports": 0.00},
-    "Demoman":  {"damage": 0.40, "kills": 0.25, "deaths": -0.40, "healing": 0.05, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.10, "destruction": 0.15, "invuns": 0.00, "teleports": 0.00},
+    "Pyro":     {"damage": 0.20, "kills": 0.20, "deaths": -0.20, "healing": 0.05, "assists": 0.15, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.10, "destruction": 0.03, "invuns": 0.00, "teleports": 0.00},
+    "Demoman":  {"damage": 0.45, "kills": 0.25, "deaths": -0.40, "healing": 0.05, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.10, "destruction": 0.15, "invuns": 0.00, "teleports": 0.00},
     "Heavy":    {"damage": 0.30, "kills": 0.20, "deaths": -0.30, "healing": 0.10, "assists": 0.15, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.10, "destruction": 0.07, "invuns": 0.00, "teleports": 0.00},
-    "Engineer": {"damage": 0.15, "kills": 0.10, "deaths": -0.20, "healing": 0.10, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.10, "destruction": 0.03, "invuns": 0.00, "teleports": 0.45},
-    "Medic":    {"damage": 0.02, "kills": 0.03, "deaths": -0.80, "healing": 0.55, "assists": 0.25, "backstabs": 0.00, "headshots": 0.00, "captures": 0.03, "defenses": 0.01, "destruction": 0.01, "invuns": 0.75, "teleports": 0.00},
+    "Engineer": {"damage": 0.15, "kills": 0.10, "deaths": -0.20, "healing": 0.25, "assists": 0.05, "backstabs": 0.00, "headshots": 0.00, "captures": 0.05, "defenses": 0.10, "destruction": 0.03, "invuns": 0.00, "teleports": 0.45},
+    "Medic":    {"damage": 0.02, "kills": 0.03, "deaths": -0.60, "healing": 0.55, "assists": 0.25, "backstabs": 0.00, "headshots": 0.00, "captures": 0.03, "defenses": 0.01, "destruction": 0.01, "invuns": 0.75, "teleports": 0.00},
     "Sniper":   {"damage": 0.15, "kills": 0.35, "deaths": -0.20, "healing": 0.05, "assists": 0.05, "backstabs": 0.00, "headshots": 0.30, "captures": 0.05, "defenses": 0.01, "destruction": 0.05, "invuns": 0.00, "teleports": 0.00},
-    "Spy":      {"damage": 0.10, "kills": 0.35, "deaths": -0.20, "healing": 0.05, "assists": 0.05, "backstabs": 0.35, "headshots": 0.15, "captures": 0.05, "defenses": 0.05, "destruction": 0.15, "invuns": 0.00, "teleports": 0.00},
+    "Spy":      {"damage": 0.10, "kills": 0.35, "deaths": -0.20, "healing": 0.05, "assists": 0.05, "backstabs": 0.35, "headshots": 0.15, "captures": 0.05, "defenses": 0.10, "destruction": 0.15, "invuns": 0.00, "teleports": 0.00},
     "Unknown":  {"damage": 0.00, "kills": 0.00, "deaths": -0.00, "healing": 0.00, "assists": 0.00, "backstabs": 0.00, "headshots": 0.00, "captures": 0.00, "defenses": 0.00, "destruction": 0.00, "invuns": 0.00, "teleports": 0.00},
 }
 
