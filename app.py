@@ -157,7 +157,7 @@ class GameState:
     # Log-sourced (accurate)
     kills:       int = 0
     deaths:      int = 0
-    # OCR-sourced (from bottom stats strip)
+    # OCR-sourced (from scoreboard stats panel regions in vision.py)
     damage:      int = 0
     healing:     int = 0
     assists:     int = 0
@@ -755,8 +755,13 @@ class MainWindow(QMainWindow):
         player_label.setStyleSheet("color: #8be9fd; font-size: 12px;")
         self._player_input = QLineEdit(self._player_name)
         self._player_input.setPlaceholderText("Your in-game name…")
+        self._player_input.setToolTip(
+            "Must match the name shown in console.log kill lines. "
+            "Press Enter or click elsewhere to apply."
+        )
         self._player_input.setFixedWidth(180)
-        self._player_input.returnPressed.connect(self._on_player_name_changed)
+        # Apply name when Enter is pressed or focus leaves the field (Return alone was easy to miss).
+        self._player_input.editingFinished.connect(self._on_player_name_changed)
 
         reset_btn = QPushButton("Reset Session")
         reset_btn.clicked.connect(self._on_reset)
@@ -1007,7 +1012,7 @@ class MainWindow(QMainWindow):
             "backstabs": ("Spy",),
         }
 
-        # All OCR fields (kills/deaths come from log — never overwritten).
+        # Scoreboard OCR fields only — kills/deaths are driven by console.log (monitor.py).
         _ocr_fields = (
             "damage", "healing", "assists", "destruction",
             "captures", "defenses", "backstabs", "invuns",
@@ -1031,6 +1036,32 @@ class MainWindow(QMainWindow):
         self._ocr_status.setText(f"OCR: updated at {ts}")
         summary = "  ".join(changed) if changed else "no changes"
         self._push_feed(f"[OCR] {summary}", "ocr")
+        # #region agent log
+        import json as _j4, time as _t4
+        from pathlib import Path as _P4
+        _hg = _class_gated.get("headshots", ())
+        _skip_h = "headshots" in _class_gated and cls not in _hg
+        with open(_P4(__file__).parent / "debug-b93797.log", "a", encoding="utf-8") as _f4:
+            _f4.write(
+                _j4.dumps(
+                    {
+                        "sessionId": "b93797",
+                        "timestamp": int(_t4.time() * 1000),
+                        "location": "app.py:_on_ocr_result",
+                        "message": "OCR merge",
+                        "hypothesisId": "H2",
+                        "data": {
+                            "current_class": cls,
+                            "ocr_headshots_read": data.headshots,
+                            "kills_deaths_from_console_not_ocr": True,
+                            "headshots_skipped_class_gate": _skip_h,
+                            "headshots_gate_classes": list(_hg),
+                        },
+                    }
+                )
+                + "\n"
+            )
+        # #endregion
         self._refresh_display()
 
     @pyqtSlot()

@@ -49,52 +49,67 @@ except ImportError:
 TESSERACT_CMD = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
 # ---------------------------------------------------------------------------
-# Scoreboard crop ratios (relative to window size, tuned for the thin
-# two-row stats strip at the BOTTOM of the screen used by many custom HUDs).
+# Scoreboard crop ratios (relative to full TF2 window size).
 #
-# Strip layout (left → right, two rows stacked):
-#   [TOP ROW]    Assists | Captures | (Domination skip) | Backstabs | Teleports | Healing
-#   [BOTTOM ROW] Destruc | Defenses | (Revenge    skip) | Invuns    | Headshots | Damage
+# ITEMTEST-style HUD: 4×4 stats in a dark panel along the *bottom* of the
+# client (values right of labels).  One crop per stat (Tesseract PSM 7).
 #
-# All values are fractions of the TF2 window dimensions (0.0–1.0).
-# Use the X/Y/W/H offset controls + "Preview Crop" button in the app to
-# fine-tune these for your specific resolution and HUD layout.
+# IMPORTANT: fractions are always vs. the *entire* TF2 window the scraper
+# captures (ImageGrab over win.left/top/width/height).  A partial screenshot
+# for layout reference is not the same coordinate system unless it shows the
+# full window height.
+#
+# Column X bands — right-aligned numerals only (fractions of window width).
+# Each HUD column is "Label: NNN"; crops use the right ~60% of the column so
+# Tesseract does not read "Kills:", "Damage:", etc.  Right edges match the
+# former full-column spans so crops do not bleed into the next column (or a
+# duplicate 5th stats column on some layouts).
+# Row Y bands — top row = kills/caps/invulns/backstabs … bottom = destr/etc.
+#
+# Rows sit low (~87–96% of window height). Bands are short (~1.4% of height each)
+# so each crop tracks one HUD line without swallowing the label row
+# above or overlapping the next line. Tweak via X/Y/W/H offsets + Preview Crop.
 # ---------------------------------------------------------------------------
-_ROW_TOP    = (0.964, 0.981)   # (top%, bottom%) for the upper stat row
-_ROW_BOTTOM = (0.982, 0.998)   # (top%, bottom%) for the lower stat row
+_C1 = (0.333, 0.383)  # column 1 — numeral strip only (right edge unchanged vs prior col span)
+_C2 = (0.479, 0.519)
+_C3 = (0.620, 0.670)  # col 3 numerals sit a bit right of this strip’s left edge
+_C4 = (0.761, 0.811)  # col 4 further right; right edge nudged for long values
+
+_R1 = (0.866, 0.886)  # rows 1–3: nudged up vs row 4 so tops of lines align with digits
+_R2 = (0.888, 0.908)
+_R3 = (0.910, 0.930)
+_R4 = (0.931, 0.951)  # bottom row — separate band; row-4 vertical fit was already ok
 
 _SCOREBOARD = {
     # name: (left, top, right, bottom)  — fractions of window size
-    # ── Pair 1 ───────────────────────────────────────────────────────────────
-    "assists":     (0.115, _ROW_TOP[0],    0.245, _ROW_TOP[1]),
-    "destruction": (0.115, _ROW_BOTTOM[0], 0.245, _ROW_BOTTOM[1]),
-    # ── Pair 2 ───────────────────────────────────────────────────────────────
-    "captures":    (0.255, _ROW_TOP[0],    0.390, _ROW_TOP[1]),
-    "defenses":    (0.255, _ROW_BOTTOM[0], 0.390, _ROW_BOTTOM[1]),
-    # ── Pair 3: Domination / Revenge — SKIPPED ──────────────────────────────
-    # ── Pair 4 ───────────────────────────────────────────────────────────────
-    "backstabs":   (0.558, _ROW_TOP[0],    0.688, _ROW_TOP[1]),
-    "invuns":      (0.558, _ROW_BOTTOM[0], 0.688, _ROW_BOTTOM[1]),
-    # ── Pair 5 ───────────────────────────────────────────────────────────────
-    "teleports":   (0.692, _ROW_TOP[0],    0.818, _ROW_TOP[1]),
-    "headshots":   (0.692, _ROW_BOTTOM[0], 0.818, _ROW_BOTTOM[1]),
-    # ── Pair 6 ───────────────────────────────────────────────────────────────
-    "healing":     (0.820, _ROW_TOP[0],    0.995, _ROW_TOP[1]),
-    "damage":      (0.820, _ROW_BOTTOM[0], 0.995, _ROW_BOTTOM[1]),
+    "kills":       (_C1[0], _R1[0], _C1[1], _R1[1]),
+    "deaths":      (_C1[0], _R2[0], _C1[1], _R2[1]),
+    "assists":     (_C1[0], _R3[0], _C1[1], _R3[1]),
+    "destruction": (_C1[0], _R4[0], _C1[1], _R4[1]),
+    "captures":    (_C2[0], _R1[0], _C2[1], _R1[1]),
+    "defenses":    (_C2[0], _R2[0], _C2[1], _R2[1]),
+    "invuns":      (_C3[0], _R1[0], _C3[1], _R1[1]),
+    "headshots":   (_C3[0], _R2[0], _C3[1], _R2[1]),
+    "teleports":   (_C3[0], _R3[0], _C3[1], _R3[1]),
+    "healing":     (_C3[0], _R4[0], _C3[1], _R4[1]),
+    "backstabs":   (_C4[0], _R1[0], _C4[1], _R1[1]),
+    "damage":      (_C4[0], _R4[0], _C4[1], _R4[1]),
 }
 
 # Colours for the Preview Crop overlay (RGB)
 _PREVIEW_COLOURS = {
-    "assists":     (255, 183,  77),   # amber
-    "destruction": (255, 112,  67),   # deep orange
-    "captures":    (102, 187, 106),   # green
-    "defenses":    ( 38, 166, 154),   # teal
-    "backstabs":   (171, 110, 255),   # purple
-    "invuns":      (236,  64, 122),   # pink
-    "teleports":   (  0, 188, 212),   # cyan
-    "headshots":   (255, 215,   0),   # gold
-    "healing":     ( 64, 196, 255),   # sky blue
-    "damage":      (255,  82,  82),   # red
+    "kills":       (102, 187, 106),
+    "deaths":      (139, 195,  74),
+    "assists":     (255, 183,  77),
+    "destruction": (255, 112,  67),
+    "captures":    (  0, 188, 212),
+    "defenses":    ( 38, 166, 154),
+    "invuns":      ( 63,  81, 181),
+    "headshots":   (255, 241, 118),
+    "teleports":   (171, 110, 255),
+    "healing":     ( 64, 196, 255),
+    "backstabs":   (186, 104, 200),
+    "damage":      (255,  82,  82),
 }
 
 # Number of header rows to skip in OCR output
@@ -105,19 +120,20 @@ _HEADER_SKIP = 0
 # ---------------------------------------------------------------------------
 @dataclass
 class ScoreboardData:
-    # Sourced from log (included for completeness but never overwrite state)
+    # Kills/deaths usually come from the console log; OCR slots exist for HUDs
+    # that only expose them on the scoreboard panel.
     kills:       Optional[int] = None
     deaths:      Optional[int] = None
-    # OCR-sourced stats
+    # OCR-sourced stats (HUD panel regions in _SCOREBOARD)
     assists:     Optional[int] = None
     destruction: Optional[int] = None
     captures:    Optional[int] = None
     defenses:    Optional[int] = None
-    backstabs:   Optional[int] = None
     invuns:      Optional[int] = None
-    teleports:   Optional[int] = None
     headshots:   Optional[int] = None
+    teleports:   Optional[int] = None
     healing:     Optional[int] = None
+    backstabs:   Optional[int] = None
     damage:      Optional[int] = None
     timestamp: float = field(default_factory=time.time)
     raw_text: str = ""
@@ -216,7 +232,12 @@ def _preprocess(img: "Image.Image") -> "Image.Image":
     return img
 
 
-def _ocr_numbers(img: "Image.Image", _col_name: str = "") -> list[int]:
+def _ocr_numbers(
+    img: "Image.Image",
+    _col_name: str = "",
+    *,
+    _crop_wh: tuple[int, int] | None = None,
+) -> list[int]:
     """Run Tesseract in numeric mode and return all integers found."""
     if not _HAS_OCR:
         return []
@@ -226,6 +247,30 @@ def _ocr_numbers(img: "Image.Image", _col_name: str = "") -> list[int]:
         text = pytesseract.image_to_string(img, config=cfg)
         nums = [int(x) for x in re.findall(r"\d+", text)]
         # #region agent log
+        if _col_name == "headshots":
+            import json as _jdb, time as _tdb
+            from pathlib import Path as _Pdb
+            _ep = _Pdb(__file__).parent / "debug-b93797.log"
+            _wh = list(_crop_wh or (img.width, img.height))
+            with open(_ep, "a", encoding="utf-8") as _edb:
+                _edb.write(
+                    _jdb.dumps(
+                        {
+                            "sessionId": "b93797",
+                            "timestamp": int(_tdb.time() * 1000),
+                            "location": "vision.py:_ocr_numbers",
+                            "message": "ocr headshots strip",
+                            "hypothesisId": "H3,H5",
+                            "data": {
+                                "col": _col_name,
+                                "raw_text": text.strip(),
+                                "parsed_nums": nums,
+                                "crop_wh_before_upscale": _wh,
+                            },
+                        }
+                    )
+                    + "\n"
+                )
         import json, time as _t
         from pathlib import Path
         _p = Path(__file__).parent / "debug-32527d.log"
@@ -348,8 +393,11 @@ class ScoreboardScraper:
             if img is None:
                 raw_parts[col] = []
                 continue
+            _cw, _ch = img.size
             proc = _preprocess(img)
-            numbers = _ocr_numbers(proc, _col_name=col)
+            numbers = _ocr_numbers(
+                proc, _col_name=col, _crop_wh=(_cw, _ch) if col == "headshots" else None
+            )
             raw_parts[col] = numbers
 
         # Extract the player's row value from each column
@@ -364,14 +412,51 @@ class ScoreboardScraper:
                 return nums[0]
             return None
 
-        for stat in ("assists", "destruction", "captures", "defenses",
-                     "backstabs", "invuns", "teleports", "headshots",
-                     "healing", "damage"):
+        for stat in _SCOREBOARD:
             setattr(data, stat, _get(stat))
+
+        # #region agent log
+        import json as _j3, time as _t3
+        from pathlib import Path as _P3
+
+        def _adj(name: str) -> tuple[float, float, float, float]:
+            l, t, r, b = _SCOREBOARD[name]
+            return (
+                l + self._dx,
+                t + self._dy,
+                r + self._dx + self._dw,
+                b + self._dy + self._dh,
+            )
+
+        _eff = self.player_row + _HEADER_SKIP
+        with open(_P3(__file__).parent / "debug-b93797.log", "a", encoding="utf-8") as _f3:
+            _f3.write(
+                _j3.dumps(
+                    {
+                        "sessionId": "b93797",
+                        "timestamp": int(_t3.time() * 1000),
+                        "location": "vision.py:scrape",
+                        "message": "row pick summary",
+                        "hypothesisId": "H3,H4",
+                        "data": {
+                            "player_row": self.player_row,
+                            "header_skip": _HEADER_SKIP,
+                            "effective_row": _eff,
+                            "headshots_nums": raw_parts.get("headshots", []),
+                            "headshots_final": data.headshots,
+                            "headshots_adjusted_rect": _adj("headshots"),
+                            "dx_dy_dw_dh": [self._dx, self._dy, self._dw, self._dh],
+                            "note": "Kills/deaths from console log in app; not merged from OCR",
+                        },
+                    }
+                )
+                + "\n"
+            )
+        # #endregion
 
         data.success = any(
             getattr(data, s) is not None
-            for s in ("damage", "healing", "assists", "captures")
+            for s in _SCOREBOARD
         )
         data.raw_text = str(raw_parts)
         return data
