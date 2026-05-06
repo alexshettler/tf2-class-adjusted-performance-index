@@ -3,7 +3,7 @@ app.py — TF2 Box Plus-Minus (BPM) Dashboard
 
 Main entry point.  Launches a dark-mode PyQt6 window that:
   • Watches TF2's console.log for kill/death/damage/heal events (monitor.py)
-  • Periodically OCR-scrapes the scoreboard on Tab release or a 30-s timer (vision.py)
+  • OCR-scrapes the scoreboard when you press Tab in-game (vision.py)
   • Calculates BPM, OBPM, and DBPM using Z-score / weighted math
   • Displays everything in a high-contrast secondary-monitor dashboard
 
@@ -36,19 +36,6 @@ from PyQt6.QtGui import QImage, QPixmap
 
 from monitor import LogEvent, LogWatcher, TF2LogParser, DEFAULT_LOG_PATH
 from vision import ScoreboardData, ScoreboardScraper
-
-# #region agent log
-import json as _json
-_DBG_LOG_APP = Path(__file__).parent / "debug-32527d.log"
-def _dbg_app(msg: str, data: dict, hyp: str) -> None:
-    entry = {"sessionId": "32527d", "timestamp": int(time.time()*1000),
-             "location": "app.py", "message": msg, "data": data, "hypothesisId": hyp}
-    try:
-        with open(_DBG_LOG_APP, "a", encoding="utf-8") as _f:
-            _f.write(_json.dumps(entry) + "\n")
-    except Exception:
-        pass
-# #endregion
 
 # Stats used in BPM breakdown (same keys as _session_stat_contributions).
 _BPM_STAT_KEYS: tuple[str, ...] = (
@@ -431,32 +418,14 @@ class TabWatcher(QThread):
         try:
             import keyboard
             def _on_press(e):
-                # #region agent log
-                import json, time as _t
-                from pathlib import Path
-                _p = Path(__file__).parent / "debug-32527d.log"
-                _entry = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                          "location":"app.py:TabWatcher","message":"tab_pressed fired",
-                          "data":{"event_time_ms": int(_t.time()*1000)}, "hypothesisId":"H-A"}
-                with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry)+"\n")
-                # #endregion
                 self.tab_pressed.emit()
             def _on_release(e):
-                # #region agent log
-                import json, time as _t
-                from pathlib import Path
-                _p = Path(__file__).parent / "debug-32527d.log"
-                _entry = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                          "location":"app.py:TabWatcher","message":"tab_released fired",
-                          "data":{"event_time_ms": int(_t.time()*1000)}, "hypothesisId":"H-A"}
-                with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry)+"\n")
-                # #endregion
                 self.tab_released.emit()
             keyboard.on_press_key("tab", _on_press)
             keyboard.on_release_key("tab", _on_release)
             keyboard.wait()  # blocks until thread is terminated
         except ImportError:
-            pass  # keyboard library not available — fallback to timer only
+            pass  # keyboard not installed — Tab-based OCR disabled
         except Exception:
             pass
 
@@ -473,26 +442,7 @@ class OcrWorker(QThread):
         self._scraper = scraper
 
     def run(self) -> None:
-        # #region agent log
-        import json, time as _t
-        from pathlib import Path
-        _p = Path(__file__).parent / "debug-32527d.log"
-        _entry = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                  "location":"app.py:OcrWorker.run","message":"OCR screenshot starts",
-                  "data":{"screenshot_time_ms": int(_t.time()*1000)}, "hypothesisId":"H-A,H-C"}
-        with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry)+"\n")
-        # #endregion
         data = self._scraper.scrape()
-        # #region agent log
-        _entry2 = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                   "location":"app.py:OcrWorker.run","message":"OCR scrape result",
-                   "data":{"success": data.success, "damage": data.damage, "healing": data.healing,
-                           "assists": data.assists, "destruction": data.destruction,
-                           "captures": data.captures, "defenses": data.defenses,
-                           "backstabs": data.backstabs, "invuns": data.invuns,
-                           "teleports": data.teleports, "headshots": data.headshots}, "hypothesisId":"H-B,H-D"}
-        with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry2)+"\n")
-        # #endregion
         self.result_ready.emit(data)
 
 
@@ -917,10 +867,6 @@ class MainWindow(QMainWindow):
                           "add 'con_logfile console.log' to autoexec.cfg and restart TF2)")
         else:
             status = f"Log watcher: TF2 directory not found at {self._log_path.parent}"
-        # #region agent log
-        _dbg_app("monitor setup", {"ok": ok, "log_exists": self._watcher.log_exists,
-                 "path": str(self._log_path)}, "H-A")
-        # #endregion
         self._watcher_status.setText(status)
 
     def _setup_vision(self) -> None:
@@ -976,13 +922,6 @@ class MainWindow(QMainWindow):
     def _on_log_event(self, event: LogEvent) -> None:
         s = self._state
 
-        # #region agent log
-        _dbg_app("event received", {"kind": event.kind, "actor": event.actor,
-                 "target": event.target, "value": event.value,
-                 "state_before": {"kills": s.kills, "deaths": s.deaths,
-                                  "damage": s.damage, "healing": s.healing}}, "H-B")
-        # #endregion
-
         if event.kind == "kill":
             s.kills += 1
         elif event.kind in ("death", "suicide"):
@@ -1036,32 +975,6 @@ class MainWindow(QMainWindow):
         self._ocr_status.setText(f"OCR: updated at {ts}")
         summary = "  ".join(changed) if changed else "no changes"
         self._push_feed(f"[OCR] {summary}", "ocr")
-        # #region agent log
-        import json as _j4, time as _t4
-        from pathlib import Path as _P4
-        _hg = _class_gated.get("headshots", ())
-        _skip_h = "headshots" in _class_gated and cls not in _hg
-        with open(_P4(__file__).parent / "debug-b93797.log", "a", encoding="utf-8") as _f4:
-            _f4.write(
-                _j4.dumps(
-                    {
-                        "sessionId": "b93797",
-                        "timestamp": int(_t4.time() * 1000),
-                        "location": "app.py:_on_ocr_result",
-                        "message": "OCR merge",
-                        "hypothesisId": "H2",
-                        "data": {
-                            "current_class": cls,
-                            "ocr_headshots_read": data.headshots,
-                            "kills_deaths_from_console_not_ocr": True,
-                            "headshots_skipped_class_gate": _skip_h,
-                            "headshots_gate_classes": list(_hg),
-                        },
-                    }
-                )
-                + "\n"
-            )
-        # #endregion
         self._refresh_display()
 
     @pyqtSlot()
@@ -1081,16 +994,6 @@ class MainWindow(QMainWindow):
         self._ocr_armed = False
 
     def _trigger_ocr(self) -> None:
-        # #region agent log
-        import json, time as _t
-        from pathlib import Path
-        _p = Path(__file__).parent / "debug-32527d.log"
-        _entry = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                  "location":"app.py:_trigger_ocr","message":"_trigger_ocr called",
-                  "data":{"tab_held": self._tab_held, "ocr_armed": self._ocr_armed},
-                  "hypothesisId":"H-A"}
-        with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry)+"\n")
-        # #endregion
         if not self._ocr_armed:
             return          # Tab was released before the 400 ms delay fired
         if not self._scraper.available:

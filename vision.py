@@ -232,12 +232,7 @@ def _preprocess(img: "Image.Image") -> "Image.Image":
     return img
 
 
-def _ocr_numbers(
-    img: "Image.Image",
-    _col_name: str = "",
-    *,
-    _crop_wh: tuple[int, int] | None = None,
-) -> list[int]:
+def _ocr_numbers(img: "Image.Image") -> list[int]:
     """Run Tesseract in numeric mode and return all integers found."""
     if not _HAS_OCR:
         return []
@@ -246,40 +241,6 @@ def _ocr_numbers(
         cfg = "--psm 7 -c tessedit_char_whitelist=0123456789"
         text = pytesseract.image_to_string(img, config=cfg)
         nums = [int(x) for x in re.findall(r"\d+", text)]
-        # #region agent log
-        if _col_name == "headshots":
-            import json as _jdb, time as _tdb
-            from pathlib import Path as _Pdb
-            _ep = _Pdb(__file__).parent / "debug-b93797.log"
-            _wh = list(_crop_wh or (img.width, img.height))
-            with open(_ep, "a", encoding="utf-8") as _edb:
-                _edb.write(
-                    _jdb.dumps(
-                        {
-                            "sessionId": "b93797",
-                            "timestamp": int(_tdb.time() * 1000),
-                            "location": "vision.py:_ocr_numbers",
-                            "message": "ocr headshots strip",
-                            "hypothesisId": "H3,H5",
-                            "data": {
-                                "col": _col_name,
-                                "raw_text": text.strip(),
-                                "parsed_nums": nums,
-                                "crop_wh_before_upscale": _wh,
-                            },
-                        }
-                    )
-                    + "\n"
-                )
-        import json, time as _t
-        from pathlib import Path
-        _p = Path(__file__).parent / "debug-32527d.log"
-        _entry = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                  "location":"vision.py:_ocr_numbers","message":"raw OCR text",
-                  "data":{"col": _col_name, "raw_text": text.strip(), "parsed_nums": nums},
-                  "hypothesisId":"H-B,H-D"}
-        with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry)+"\n")
-        # #endregion
         return nums
     except Exception:
         return []
@@ -369,17 +330,6 @@ class ScoreboardScraper:
             return data
         win_w, win_h = win.width, win.height
 
-        # #region agent log
-        import json as _json, time as _t2
-        from pathlib import Path as _Path
-        _p2 = _Path(__file__).parent / "debug-32527d.log"
-        _e2 = {"sessionId":"32527d","timestamp":int(_t2.time()*1000),
-               "location":"vision.py:scrape","message":"single full-window grab done",
-               "data":{"win_w":win_w,"win_h":win_h,"img_w":full_img.width,"img_h":full_img.height},
-               "hypothesisId":"H-E"}
-        with open(_p2,"a",encoding="utf-8") as _f2: _f2.write(_json.dumps(_e2)+"\n")
-        # #endregion
-
         # Per-column OCR — apply user-defined crop offsets to every column
         raw_parts: dict[str, list[int]] = {}
         for col, (l, t, r, b) in _SCOREBOARD.items():
@@ -393,12 +343,8 @@ class ScoreboardScraper:
             if img is None:
                 raw_parts[col] = []
                 continue
-            _cw, _ch = img.size
             proc = _preprocess(img)
-            numbers = _ocr_numbers(
-                proc, _col_name=col, _crop_wh=(_cw, _ch) if col == "headshots" else None
-            )
-            raw_parts[col] = numbers
+            raw_parts[col] = _ocr_numbers(proc)
 
         # Extract the player's row value from each column
         # Each column image contains one number per scoreboard row.
@@ -414,45 +360,6 @@ class ScoreboardScraper:
 
         for stat in _SCOREBOARD:
             setattr(data, stat, _get(stat))
-
-        # #region agent log
-        import json as _j3, time as _t3
-        from pathlib import Path as _P3
-
-        def _adj(name: str) -> tuple[float, float, float, float]:
-            l, t, r, b = _SCOREBOARD[name]
-            return (
-                l + self._dx,
-                t + self._dy,
-                r + self._dx + self._dw,
-                b + self._dy + self._dh,
-            )
-
-        _eff = self.player_row + _HEADER_SKIP
-        with open(_P3(__file__).parent / "debug-b93797.log", "a", encoding="utf-8") as _f3:
-            _f3.write(
-                _j3.dumps(
-                    {
-                        "sessionId": "b93797",
-                        "timestamp": int(_t3.time() * 1000),
-                        "location": "vision.py:scrape",
-                        "message": "row pick summary",
-                        "hypothesisId": "H3,H4",
-                        "data": {
-                            "player_row": self.player_row,
-                            "header_skip": _HEADER_SKIP,
-                            "effective_row": _eff,
-                            "headshots_nums": raw_parts.get("headshots", []),
-                            "headshots_final": data.headshots,
-                            "headshots_adjusted_rect": _adj("headshots"),
-                            "dx_dy_dw_dh": [self._dx, self._dy, self._dw, self._dh],
-                            "note": "Kills/deaths from console log in app; not merged from OCR",
-                        },
-                    }
-                )
-                + "\n"
-            )
-        # #endregion
 
         data.success = any(
             getattr(data, s) is not None
