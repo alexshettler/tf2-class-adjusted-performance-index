@@ -2,8 +2,9 @@
 vision.py — Screen-capture and OCR module for TF2 scoreboard scraping.
 
 Locates the TF2 window, grabs a screenshot of the scoreboard region,
-and uses Tesseract OCR to extract numeric stats (kills, deaths, damage,
-healing).  Gracefully degrades if dependencies are missing.
+and uses Tesseract OCR to extract numeric scoreboard stats (damage, healing,
+and other tab-stats).  Kills/deaths come from the console log in app code.
+Gracefully degrades if dependencies are missing.
 
 Requirements:
     pip install Pillow pygetwindow pytesseract pywin32
@@ -51,55 +52,50 @@ TESSERACT_CMD = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 # ---------------------------------------------------------------------------
 # Scoreboard crop ratios (relative to full TF2 window size).
 #
-# ITEMTEST-style HUD: 4×4 stats in a dark panel along the *bottom* of the
-# client (values right of labels).  One crop per stat (Tesseract PSM 7).
+# ITEMTEST-style HUD: five columns on the bottom red bar, each with stacked
+# labels (values to the right of each label).  One crop per stat we track
+# (Tesseract PSM 7).  Column contents left→right:
+#   1 — Damage, Healing, Support
+#   2 — Assists, Destruction, Captures
+#   3 — Defenses, Domination, Revenge
+#   4 — Invulns, Headshots, Teleports
+#   5 — Bonus, Backstabs
 #
 # IMPORTANT: fractions are always vs. the *entire* TF2 window the scraper
 # captures (ImageGrab over win.left/top/width/height).  A partial screenshot
 # for layout reference is not the same coordinate system unless it shows the
 # full window height.
 #
-# Column X bands — right-aligned numerals only (fractions of window width).
-# Each HUD column is "Label: NNN"; crops use the right ~60% of the column so
-# Tesseract does not read "Kills:", "Damage:", etc.  Right edges match the
-# former full-column spans so crops do not bleed into the next column (or a
-# duplicate 5th stats column on some layouts).
-# Row Y bands — top row = kills/caps/invulns/backstabs … bottom = destr/etc.
-#
-# Rows sit low (~87–96% of window height). Bands are short (~1.4% of height each)
-# so each crop tracks one HUD line without swallowing the label row
-# above or overlapping the next line. Tweak via X/Y/W/H offsets + Preview Crop.
+# Column X bands — numeral strips only (fractions of window width).
+# Rows (~87–95% height) — three horizontal lines of values under the labels.
+# Tweak via X/Y/W/H offsets + Preview Crop in the app.
 # ---------------------------------------------------------------------------
-_C1 = (0.333, 0.383)  # column 1 — numeral strip only (right edge unchanged vs prior col span)
-_C2 = (0.479, 0.519)
-_C3 = (0.620, 0.670)  # col 3 numerals sit a bit right of this strip’s left edge
-_C4 = (0.761, 0.811)  # col 4 further right; right edge nudged for long values
+_C1 = (0.370, 0.410)
+_C2 = (0.463, 0.498)
+_C3 = (0.550, 0.585)
+_C4 = (0.638, 0.673)
+_C5 = (0.725, 0.755)  # fifth column (Bonus / Backstabs)
 
-_R1 = (0.866, 0.886)  # rows 1–3: nudged up vs row 4 so tops of lines align with digits
-_R2 = (0.888, 0.908)
-_R3 = (0.910, 0.930)
-_R4 = (0.931, 0.951)  # bottom row — separate band; row-4 vertical fit was already ok
+_R1 = (0.815, 0.835)  # row 1 — Damage, Assists, Defenses, Invulns, Bonus
+_R2 = (0.835, 0.855)  # row 2 — Healing, Destruction, …, Headshots, Backstabs
+_R3 = (0.855, 0.875)  # row 3 — Support, Captures, …, Teleports
 
 _SCOREBOARD = {
     # name: (left, top, right, bottom)  — fractions of window size
-    "kills":       (_C1[0], _R1[0], _C1[1], _R1[1]),
-    "deaths":      (_C1[0], _R2[0], _C1[1], _R2[1]),
-    "assists":     (_C1[0], _R3[0], _C1[1], _R3[1]),
-    "destruction": (_C1[0], _R4[0], _C1[1], _R4[1]),
-    "captures":    (_C2[0], _R1[0], _C2[1], _R1[1]),
-    "defenses":    (_C2[0], _R2[0], _C2[1], _R2[1]),
-    "invuns":      (_C3[0], _R1[0], _C3[1], _R1[1]),
-    "headshots":   (_C3[0], _R2[0], _C3[1], _R2[1]),
-    "teleports":   (_C3[0], _R3[0], _C3[1], _R3[1]),
-    "healing":     (_C3[0], _R4[0], _C3[1], _R4[1]),
-    "backstabs":   (_C4[0], _R1[0], _C4[1], _R1[1]),
-    "damage":      (_C4[0], _R4[0], _C4[1], _R4[1]),
+    "damage":      (_C1[0], _R1[0], _C1[1], _R1[1]),
+    "healing":     (_C1[0], _R2[0], _C1[1], _R2[1]),
+    "assists":     (_C2[0], _R1[0], _C2[1], _R1[1]),
+    "destruction": (_C2[0], _R2[0], _C2[1], _R2[1]),
+    "captures":    (_C2[0], _R3[0], _C2[1], _R3[1]),
+    "defenses":    (_C3[0], _R1[0], _C3[1], _R1[1]),
+    "invuns":      (_C4[0], _R1[0], _C4[1], _R1[1]),
+    "headshots":   (_C4[0], _R2[0], _C4[1], _R2[1]),
+    "teleports":   (_C4[0], _R3[0], _C4[1], _R3[1]),
+    "backstabs":   (_C5[0], _R2[0], _C5[1], _R2[1]),
 }
 
 # Colours for the Preview Crop overlay (RGB)
 _PREVIEW_COLOURS = {
-    "kills":       (102, 187, 106),
-    "deaths":      (139, 195,  74),
     "assists":     (255, 183,  77),
     "destruction": (255, 112,  67),
     "captures":    (  0, 188, 212),
@@ -120,11 +116,8 @@ _HEADER_SKIP = 0
 # ---------------------------------------------------------------------------
 @dataclass
 class ScoreboardData:
-    # Kills/deaths usually come from the console log; OCR slots exist for HUDs
-    # that only expose them on the scoreboard panel.
-    kills:       Optional[int] = None
-    deaths:      Optional[int] = None
-    # OCR-sourced stats (HUD panel regions in _SCOREBOARD)
+    # OCR-sourced stats (HUD panel regions in _SCOREBOARD).
+    # Kills/deaths are not read here — use the log watcher in app code.
     assists:     Optional[int] = None
     destruction: Optional[int] = None
     captures:    Optional[int] = None
@@ -277,7 +270,7 @@ class ScoreboardScraper:
         scraper = ScoreboardScraper(player_row=0)   # 0 = first row (you)
         data = scraper.scrape()
         if data.success:
-            print(data.kills, data.deaths)
+            print(data.damage, data.healing)
     """
 
     def __init__(self, player_row: int = 0) -> None:
@@ -431,7 +424,5 @@ if __name__ == "__main__":
         print("Scraping scoreboard…")
         result = scraper.scrape()
         print(f"Success: {result.success}")
-        print(f"  Kills:   {result.kills}")
-        print(f"  Deaths:  {result.deaths}")
         print(f"  Damage:  {result.damage}")
         print(f"  Healing: {result.healing}")
