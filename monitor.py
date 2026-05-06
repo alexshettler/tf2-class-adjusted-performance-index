@@ -12,25 +12,12 @@ To enable logging in TF2, add to your autoexec.cfg:
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
-
-# #region agent log
-_DBG_LOG = Path(__file__).parent / "debug-32527d.log"
-def _dbg(msg: str, data: dict, hyp: str) -> None:
-    entry = {"sessionId": "32527d", "timestamp": int(time.time()*1000),
-             "location": "monitor.py", "message": msg, "data": data, "hypothesisId": hyp}
-    try:
-        with open(_DBG_LOG, "a", encoding="utf-8") as _f:
-            _f.write(json.dumps(entry) + "\n")
-    except Exception:
-        pass
-# #endregion
 
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -55,7 +42,21 @@ DEFAULT_LOG_PATH = _detect_log_path()
 #
 # con_logfile writes simplified lines, NOT the Source server log format.
 # Client format: "PlayerName killed PlayerName with weapon."
+#
+# With con_timestamp 1, each line begins with MM/DD/YYYY - HH:MM:SS:
+# (optional "L " prefix on some Source builds). That stamp sits before the
+# killer name and would otherwise be captured into the "killer" group;
+# strip it before matching so kills match --player.
 # ---------------------------------------------------------------------------
+
+_CONSOLE_LINE_PREFIX_RE = re.compile(
+    r"^(?:L )?\d{1,2}/\d{1,2}/\d{4} - \d{1,2}:\d{2}:\d{2}: "
+)
+
+
+def _strip_console_line_prefix(line: str) -> str:
+    return _CONSOLE_LINE_PREFIX_RE.sub("", line, count=1)
+
 
 # Kill: "Killer killed Victim with weapon."  (optional " (crit)" suffix)
 # Negative lookahead skips dead-player chat lines that also contain "killed".
@@ -145,28 +146,15 @@ class TF2LogParser:
                 pass
 
     def parse_line(self, line: str) -> None:
-        line = line.strip()
+        line = _strip_console_line_prefix(line.strip())
         if not line:
             return
-
-        # #region agent log
-        kill_matched = bool(_KILL_RE.search(line))
-        if kill_matched:
-            _dbg("kill regex matched", {"line": line[:120]}, "H-A")
-        # #endregion
 
         # Kill / Death
         if m := _KILL_RE.search(line):
             killer = m.group("killer").strip()
             victim = m.group("victim").strip()
             weapon = m.group("weapon").strip()
-
-            # #region agent log
-            _dbg("kill parsed", {"killer": killer, "victim": victim, "weapon": weapon,
-                 "player_name": self.player_name,
-                 "killer_matches": killer == self.player_name,
-                 "victim_matches": victim == self.player_name}, "H-B")
-            # #endregion
 
             if self.player_name and killer == self.player_name:
                 self._emit(LogEvent("kill", actor=killer, target=victim, weapon=weapon))
@@ -215,11 +203,6 @@ class TF2LogParser:
                 self._emit(LogEvent("uber", actor=medic))
             return
 
-        # #region agent log — confirm post-fix which lines still don't match
-        if " killed " in line and not line.startswith("*DEAD*"):
-            _dbg("kill line still unmatched", {"line": line[:160]}, "H-A")
-        # #endregion
-
 
 # ---------------------------------------------------------------------------
 # Watchdog handler
@@ -233,26 +216,16 @@ class _TailHandler(FileSystemEventHandler):
         self._parser = parser
         self._lock = threading.Lock()
         self._pos: int = self._path.stat().st_size if self._path.exists() else 0
-        # #region agent log
-        _dbg("TailHandler init", {"path": str(self._path),
-             "file_exists": self._path.exists(), "initial_pos": self._pos}, "H-A")
-        # #endregion
 
     def on_created(self, event) -> None:
         """Handles the case where console.log is created after the app starts."""
         if Path(event.src_path).resolve() == self._path:
-            # #region agent log
-            _dbg("on_created fired", {"src": event.src_path}, "H-D")
-            # #endregion
             with self._lock:
                 self._pos = 0   # read from beginning of new file
             self._read_new_lines()
 
     def on_modified(self, event) -> None:
         if Path(event.src_path).resolve() == self._path:
-            # #region agent log
-            _dbg("on_modified fired", {"src": event.src_path}, "H-C")
-            # #endregion
             self._read_new_lines()
 
     def poll(self) -> None:
@@ -267,10 +240,6 @@ class _TailHandler(FileSystemEventHandler):
                 file_size = self._path.stat().st_size
                 if self._pos > file_size:
                     # File was truncated/recreated (TF2 restart) — reset position
-                    # #region agent log
-                    _dbg("file truncated, resetting pos",
-                         {"old_pos": self._pos, "file_size": file_size}, "H-D")
-                    # #endregion
                     self._pos = 0
 
                 if self._pos == file_size:
@@ -294,12 +263,7 @@ class _TailHandler(FileSystemEventHandler):
                     return
 
                 self._pos = new_pos
-                # #region agent log
-                lines = data.splitlines()
-                _dbg("new lines read", {"count": len(lines), "bytes": len(data),
-                     "sample": lines[:2]}, "H-A")
-                # #endregion
-                for line in lines:
+                for line in data.splitlines():
                     self._parser.parse_line(line)
 
             except OSError:
@@ -343,11 +307,6 @@ class LogWatcher:
         Returns False if the TF2 directory cannot be found.
         """
         parent = self._path.parent
-        # #region agent log
-        _dbg("LogWatcher.start", {"path": str(self._path),
-             "parent_exists": parent.exists(),
-             "file_exists": self._path.exists()}, "H-B")
-        # #endregion
 
         if not parent.exists():
             return False

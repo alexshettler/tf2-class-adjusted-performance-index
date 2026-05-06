@@ -216,7 +216,7 @@ def _preprocess(img: "Image.Image") -> "Image.Image":
     return img
 
 
-def _ocr_numbers(img: "Image.Image", _col_name: str = "") -> list[int]:
+def _ocr_numbers(img: "Image.Image") -> list[int]:
     """Run Tesseract in numeric mode and return all integers found."""
     if not _HAS_OCR:
         return []
@@ -225,16 +225,6 @@ def _ocr_numbers(img: "Image.Image", _col_name: str = "") -> list[int]:
         cfg = "--psm 7 -c tessedit_char_whitelist=0123456789"
         text = pytesseract.image_to_string(img, config=cfg)
         nums = [int(x) for x in re.findall(r"\d+", text)]
-        # #region agent log
-        import json, time as _t
-        from pathlib import Path
-        _p = Path(__file__).parent / "debug-32527d.log"
-        _entry = {"sessionId":"32527d","timestamp":int(_t.time()*1000),
-                  "location":"vision.py:_ocr_numbers","message":"raw OCR text",
-                  "data":{"col": _col_name, "raw_text": text.strip(), "parsed_nums": nums},
-                  "hypothesisId":"H-B,H-D"}
-        with open(_p,"a",encoding="utf-8") as _f: _f.write(json.dumps(_entry)+"\n")
-        # #endregion
         return nums
     except Exception:
         return []
@@ -324,17 +314,6 @@ class ScoreboardScraper:
             return data
         win_w, win_h = win.width, win.height
 
-        # #region agent log
-        import json as _json, time as _t2
-        from pathlib import Path as _Path
-        _p2 = _Path(__file__).parent / "debug-32527d.log"
-        _e2 = {"sessionId":"32527d","timestamp":int(_t2.time()*1000),
-               "location":"vision.py:scrape","message":"single full-window grab done",
-               "data":{"win_w":win_w,"win_h":win_h,"img_w":full_img.width,"img_h":full_img.height},
-               "hypothesisId":"H-E"}
-        with open(_p2,"a",encoding="utf-8") as _f2: _f2.write(_json.dumps(_e2)+"\n")
-        # #endregion
-
         # Per-column OCR — apply user-defined crop offsets to every column
         raw_parts: dict[str, list[int]] = {}
         for col, (l, t, r, b) in _SCOREBOARD.items():
@@ -349,7 +328,7 @@ class ScoreboardScraper:
                 raw_parts[col] = []
                 continue
             proc = _preprocess(img)
-            numbers = _ocr_numbers(proc, _col_name=col)
+            numbers = _ocr_numbers(proc)
             raw_parts[col] = numbers
 
         # Extract the player's row value from each column

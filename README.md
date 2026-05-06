@@ -48,11 +48,13 @@ con_logfile console.log
 con_timestamp 1
 ```
 
+`con_timestamp 1` prefixes each line with a time stamp; the parser in `monitor.py` strips that prefix so kill/death lines match `--player` correctly.
+
 Restart TF2 after saving.
 
 ### 5 — (Optional) Run as Administrator for Tab-key detection
 
-The `keyboard` library needs elevated privileges on some Windows installs to capture global hotkeys. Right-click `python.exe` → *Run as administrator* when launching the tracker, or the Tab trigger will be silently skipped (the 30-second OCR fallback timer still works).
+The `keyboard` library needs elevated privileges on some Windows installs to capture global hotkeys. Right-click `python.exe` → *Run as administrator* when launching the tracker, or the Tab trigger will be silently skipped (scoreboard OCR only runs when Tab can be detected).
 
 ---
 
@@ -75,7 +77,7 @@ After launching:
 1. Move the window to your secondary monitor.
 2. Select your current class from the dropdown (or keep *Unknown* for generic weights).
 3. Join a TF2 server — events start populating automatically.
-4. Press **Tab** in-game to trigger an OCR scoreboard scrape, or wait for the automatic 30-second scrape.
+4. Press **Tab** in-game (scoreboard visible) to run an OCR scrape; there is no periodic background scrape.
 5. Click **Reset Session** when you switch classes or join a new game.
 
 ---
@@ -107,6 +109,7 @@ tf2bpm/
 ├── monitor.py      ← Watchdog log tailer + regex parser
 ├── vision.py       ← PyGetWindow + Tesseract OCR scoreboard scraper
 ├── requirements.txt
+├── .gitignore      ← Ignores __pycache__ and debug-*.log
 └── README.md
 ```
 
@@ -121,3 +124,4 @@ tf2bpm/
 | Tab trigger does nothing | Run as Administrator; `keyboard` package needs elevated rights |
 | BPM jumps wildly early in a match | Normal — time-normalisation amplifies stats when `active_seconds` is small; smooths out after ~2 min |
 | Wrong player stats parsed | Pass `--player "YourExactName"` on launch or type it in the Player name box |
+| Kills stay at zero but deaths rise | Ensure `--player` matches the name shown in console kill lines (`con_timestamp` is handled automatically) |

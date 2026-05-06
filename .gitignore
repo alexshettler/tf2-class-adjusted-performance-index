@@ -1,0 +1,6 @@
+# Bytecode
+__pycache__/
+*.py[cod]
+
+# Local / agent debug logs (never commit)
+debug-*.log
