@@ -52,10 +52,6 @@ con_timestamp 1
 
 Restart TF2 after saving.
 
-### 5 — (Optional) Run as Administrator for Tab-key detection
-
-The `keyboard` library needs elevated privileges on some Windows installs to capture global hotkeys. Right-click `python.exe` → *Run as administrator* when launching the tracker, or the Tab trigger will be silently skipped (scoreboard OCR won’t run unless you fix permissions or use another input method).
-
 ---
 ## Usage
 
